@@ -225,6 +225,113 @@
        `pcs cluster start`
 
 
+## Known Issue 13
+
+**Problem:**  
+  Insufficient swap space leads to unpredictable behavior of s3server
+
+**Symptoms and causes:**  
+  S3server fails to start and crashes are observed
+
+**Solution:**    
+  Ensure that the swap space is minimum 8837895 MB in cortex nodes, “free –m” will list the swap space
+
+
+## Known Issue 14
+
+**Problem:**  
+  Failure to contact UDS during registration
+
+**Symptoms and causes:**  
+  UDS server is unreachable.
+
+**Solution:**    
+  * Restart uds service and check if UDS is listening on port 5000.  
+    `systemctl restart uds`  
+    `netstat -Wnaut | grep 5000`
+
+
+## Known Issue 15
+
+**Problem:**  
+  UDS local volumes are not listed on UDX portal
+
+**Symptoms and causes:**  
+  This is due to a known bug in which uds service must be started after csm_agent.
+
+**Solution:**    
+  * Restart csm_agent and uds in that order.  
+    `systemctl restart csm_agent`  
+    `systemctl restart uds`
+
+
+## Known Issue 16
+
+**Problem:**  
+  UDS remote volumes are not listed on UDX portal
+
+**Symptoms and causes:**  
+  Network configuration might be filtering UDS volume advertisement over multicast.
+
+**Solution:**    
+  UDS volume advertisement is conducted over UDP, multicast address 239.255.43.21, port 5125. Check if there are any network policy restrictions that might be affecting CORTX.
+
+
+## Known Issue 17
+
+**Problem:**  
+  s3 endpoints points to wrong IP address in /etc/hosts file
+
+**Symptoms and causes:**  
+  After cluster ip feature is added, the s3 endpoints (s3.seagate.com sts.seagate.com iam.seagate.com sts.cloud.seagate.com) need to point to cluster ip on both the nodes but they point to data interface ip.
+
+**Solution:**    
+  1. Update /etc/hosts file on both nodes so that all s3 endpoints point to the cluster ip.
+  2. Run following command on primary node to get the cluster ip:  
+     ```
+     $ salt 'srvnode-1' pillar.item cluster:cluster_ip | tail -1  
+     172.19.222.27
+     ```   
+     put this cluster ip in /etc/hosts against s3 endpoints    
+     ```
+     $ cat /etc/hosts | grep s3  
+     172.19.222.27 s3.seagate.com sts.seagate.com iam.seagate.com sts.cloud.seagate.com
+     ```  
+
+
+## Known Issue 18
+
+**Problem:**  
+  pcs status shows some services under Failed Resource Action
+
+**Symptoms and causes:**  
+  After the cluster is deployed successfully and all the cortx services are listed as 'started' a few services are listed uneder "Failed Resource Action".
+
+**Solution:**    
+  * They are usually harmless if the failed service(s) is(are) already in the Started state. But sometimes, if there are some problems with the cluster also – pcs resource cleanup command may help to recover:  
+      1. the error(s) about failed service(s) will be cleaned up from Pacemaker’s history and  
+      2. Pacemaker will try to recover/restart the failed service(s).  
+
+
+## Known Issue 19
+
+**Problem:**  
+  Stonith resource configuration is not correct
+
+**Symptoms and causes:**  
+  * Pacemaker stonith resources represent fencing devices which are supposed to power off / reboot malfunctioning nodes in order to avoid data corruption.  
+  * Pacemaker stonith resources have attributes intended to store fencing device configuration such as: IP address, login, password, etc. Attribute values shall correspond to actual device configuration. In case configuration changes or it was initially incorrect, pacemaker stonith resource gets disabled and can’t function properly. It is marked as “Stopped (Disabled)” in pacemaker status.  
+  * Example of pcs status output indicating that stonith resource configuration may be incorrect:  
+    ```
+    Failed Resource Actions:
+    * stonith-c1_start_0 on srvnode-2 'unknown error' (1): call=344, status=Error, exitreason='',
+    last-rc-change='Wed Oct 21 17:47:34 2020', queued=0ms, exec=1992ms
+    ```
+
+**Solution:**    
+  
+
+
 
 
 
