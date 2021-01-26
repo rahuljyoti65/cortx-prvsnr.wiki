@@ -329,7 +329,380 @@
     ```
 
 **Solution:**    
-  
+  In order to fix pacemaker stonith resource configuration, following approach is suggested.  
+    1. Disable affected stonith resources.  
+       `pcs stonith disable stonith-c1` or  
+       `pcs stonith disable stonith-c2`  
+        Example: 
+        `pcs stonith disable stonith-c1`
+    2. Update required attributes.  
+       `pcs stonith <device-id> <attributes-list>`  
+       Example:   
+       `pcs stonith update stonith-c1 ipaddr=10.2.17.26 login=new_admin`  
+    3. Verify that attributes have been updated.
+       `pcs stonith show --full`
+    4. Enable stonith resources.  
+       `pcs stonith enable <device-id>`  
+       `pcs stonith show stonith-c1` or   
+       `pcs stonith show stonith-c2`  
+    5. Cleanup errors to make pacemaker try affected resource again, if it wasn’t done automatically.  
+       Optional step. 
+       `pcs resource cleanup`  
+
+
+## Known Issue 20
+
+**Problem:**  
+  After Cortx stack deployment, haproxy service fails to start.
+
+**Symptoms and causes:**  
+  After a successful deployment haproxy service fails to start.
+
+**Solution:**    
+  Restart the haproxy service on both nodes using following command, run this on primary node:  
+  `salt '*' service.start haproxy`  
+
+
+## Known Issue 21
+
+**Problem:**  
+  Deployment fails to setup NodeJS
+
+**Symptoms and causes:**  
+  The deploy-cortx script fails with following error while provisioning the nodejs component:  
+  ```
+  srvnode-1:
+  ----------
+  ID: Extract Node.js
+  Function: archive.extracted
+  Name: /opt/nodejs
+  Result: False
+  Comment: Error: HTTP 500: Internal Server Error reading http://nodejs.org/dist/v12.13.0/node-v12.13.0-linux-x64.tar.xz
+  Started: 19:39:42.145335
+  Duration: 1478.155 ms
+  Changes:
+  ----------
+  ID: Check nodejs version
+  Function: cmd.run
+  Name: /opt/nodejs/node-v12.13.0-linux-x64/bin/node -v
+  Result: False
+  Comment: One or more requisite failed: components.misc_pkgs.nodejs.Extract Node.js
+  Started: 19:39:43.624650
+  Duration: 0.006 ms
+  Changes: This is not completely root caused but initial investigation suggests that it happens due to intermittent network outage.
+  ```
+
+**Solution:**    
+  Rerun the component again:  
+  `$ salt '*' state.apply components.misc_pkgs.nodejs.teardown && salt '*' state.apply components.misc_pkgs.nodejs`  
+
+
+## Known Issue 22
+
+**Problem:**  
+  Deployment fails to install Motr
+
+**Symptoms and causes:**  
+  * deployment script fails to provision motr with cpio error:  
+  ```
+  ID: Install MOTR 
+  Function: pkg.installed
+  Result: False
+  Comment: Error occurred installing package(s). Additional info follows:
+  errors:
+  - Running scope as unit run-95141.scope.
+  Loaded plugins: enabled_repos_upload, package_upload, product-id, search-
+  : disabled-repos, subscription-manager
+  This system is not registered with an entitlement server. You can use subscription-manager to register.
+  Resolving Dependencies
+  --> Running transaction check
+  ---> Package cortx-motr cortx-core.x86_64 0:1.0.0-224_git71cd330a1_3.10.0_1062.el7 will be installed
+  --> Finished Dependency Resolution
+  Dependencies Resolved
+  ================================================================================
+  Package Arch Version Repository
+  Size
+  ========================================================
+  Installing:
+  cortx-motr cortx-core x86_64 1.0.0-224_git71cd330a1_3.10.0_1062.el7 cortxcore 28 M
+  Transaction Summary
+  ==============================================================
+  Install 1 Package
+  Total download size: 28 M
+  Installed size: 141 M
+  Downloading packages:
+  Running transaction check
+  Running transaction test
+  Transaction test succeeded
+  Running transaction
+  Installing : cortx-motr cortx-core-1.0.0-224_git71cd330a1_3.10.0_1062.el7.x86_64 1/1Error unpacking rpm package cortx-core-1.0.0-224_git71cd330a1_3.10.0_1062.el7.x86_64
+  error: unpacking of archive failed on file /usr/libexec/motr: cpio: rename
+  Uploading Package Profile
+  Verifying : cortx-motr cortx-core-1.0.0-224_git71cd330a1_3.10.0_1062.el7.x86_64 1/1
+  Failed:
+  cortx-motr cortx-core.x86_64 0:1.0.0-224_git71cd330a1_3.10.0_1062.el7
+  Complete!
+  Uploading Enabled Repositories Report
+  Started: 14:10:33.628967
+  Duration: 19456.695 ms
+  Changes:
+  ----------
+  ```  
+  * The error is because the rpm name of motr got changed to cortx-motr from build #1436.  
+  * This occurs if the system is not freshly re-imaged.
+
+**Solution:**    
+  Delete the following file and retry again, following command does the same:    
+  `$ salt '*' cmd.run "rm -rf /usr/libexec/motr*" && ./deploy-cortx --iopath-states --ha-states --ctrlpath-states`
+
+
+## Known Issue 23
+
+**Problem:**  
+  deployment script fails to provision openldap on srvnode-2
+
+**Symptoms and causes:**  
+  Root cause of below issue is cluster_id miss-match across nodes:  
+  ```
+[INFO Apr 15 04:47 ]: Applying 'components.misc_pkgs.openldap' for srvnode-2 [98/1906]
+srvnode-2:
+Data failed to compile:
+----------
+Rendering SLS 'base:components.misc_pkgs.openldap.config.base' failed: Jinja error: Decryption failed
+Traceback (most recent call last):
+File "/usr/lib64/python3.6/site-packages/cryptography/fernet.py", line 104, in _verify_signature
+h.verify(data[-32:])
+File "/usr/lib64/python3.6/site-packages/cryptography/hazmat/primitives/hmac.py", line 66, in verify
+ctx.verify(signature)
+File "/usr/lib64/python3.6/site-packages/cryptography/hazmat/backends/openssl/hmac.py", line 74, in verify
+raise InvalidSignature("Signature did not match digest.")
+cryptography.exceptions.InvalidSignature: Signature did not match digest.
+During handling of the above exception, another exception occurred:
+Traceback (most recent call last):
+File "/usr/lib/python3.6/site-packages/cortx/utils/security/cipher.py", line 49, in decrypt
+decrypted = Fernet(key).decrypt(data)
+File "/usr/lib64/python3.6/site-packages/cryptography/fernet.py", line 75, in decrypt
+return self._decrypt_data(data, timestamp, ttl)
+File "/usr/lib64/python3.6/site-packages/cryptography/fernet.py", line 117, in _decrypt_data
+self._verify_signature(data)
+File "/usr/lib64/python3.6/site-packages/cryptography/fernet.py", line 106, in _verify_signature
+raise InvalidToken
+cryptography.fernet.InvalidToken
+During handling of the above exception, another exception occurred:
+Traceback (most recent call last):
+File "/usr/lib/python3.6/site-packages/salt/utils/templates.py", line 392, in render_jinja_tmpl
+output = template.render(**decoded_context)
+File "/usr/lib/python3.6/site-packages/jinja2/environment.py", line 989, in render
+return self.environment.handle_exception(exc_info, True)
+File "/usr/lib/python3.6/site-packages/jinja2/environment.py", line 754, in handle_exception
+reraise(exc_type, exc_value, tb)
+File "/usr/lib/python3.6/site-packages/jinja2/_compat.py", line 37, in reraise
+raise value.with_traceback(tb)
+File "<template>", line 3, in top-level template code
+File "/var/cache/salt/minion/extmods/modules/lyveutil.py", line 20, in decrypt
+retval = (Cipher.decrypt(cipher_key, secret.encode("utf-8"))).decode("utf-8")
+File "/usr/lib/python3.6/site-packages/cortx/utils/security/cipher.py", line 51, in decrypt
+raise CipherInvalidToken(f'Decryption failed')
+cortx.utils.security.cipher.CipherInvalidToken: Decryption failed; line 3
+
+Cause:
+$ salt "*" grains.get cluster_id
+srvnode-1:
+1fc03122-d7d4-4ee4-849a-cf0a1709f46a
+srvnode-2:
+eb21357f-41eb-4a7b-b94e-0c48e51cbfd5
+  ```
+
+**Solution:**    
+  ```
+# Fix
+
+$ cluster_id_var=$(salt-call grains.get cluster_id --output=newline_values_only); ssh srvnode-2 "sed -i 's/cluster_id:.*/cluster_id: ${cluster_id_var}/g' /etc/salt/grains"; 
+
+salt "*" saltutil.refresh_grains
+srvnode-1:
+True
+srvnode-2:
+True
+
+# Confirm
+$ salt "*" grains.get cluster_id
+srvnode-1:
+1fc03122-d7d4-4ee4-849a-cf0a1709f46a
+srvnode-2:
+1fc03122-d7d4-4ee4-849a-cf0a1709f46a
+
+# Reset Openldap
+$ salt "*" state.apply components.misc_pkgs.openldap.teardown
+
+# Resume Provisioner
+$ sh /opt/seagate/cortx/provisioner/cli/deploy-cortx
+```  
+
+
+## Known Issue 24
+
+**Problem:**  
+  deploy-cortx fails during storage component while make/enable swap partition
+
+**Symptoms and causes:**  
+  Open the deploy log and check if there are any error related to swap:  
+  ```
+118678 ----------
+
+ID: Make SWAP partition
+
+Function: cmd.run
+
+Name: mkswap -f /dev/disk/by-id/dm-name-mpatho4 && sleep 5
+
+Result: False
+
+Comment: Command "mkswap -f /dev/disk/by-id/dm-name-mpatho4 && sleep 5" run
+
+Started: 06:30:15.836772
+
+Duration: 11.086 ms
+
+Changes:
+
+----------
+
+pid:
+
+249129
+
+retcode:
+
+1
+
+stderr:
+
+/dev/disk/by-id/dm-name-mpatho4: Device or resource busy
+
+stdout:
+
+----------
+
+ID: Enable swap
+
+Function: mount.swap
+
+Name: /dev/disk/by-id/dm-name-mpatho4
+
+Result: False
+
+Comment: One or more requisite failed: components.system.storage.config.Make SWAP partition
+
+Started: 06:30:15.849606
+
+Duration: 0.003 ms
+
+Changes:
+
+----------
+```  
+  The root cause is unknown as of now, but mostly it's due to the timing issue.  
+
+**Solution:**    
+  Even after the above error in log file the swap gets enabled most of the time. Check if the swap is enabled, if so, rerun the deployment script command.  
+  Check what is the metadata device:  
+  ```
+provisioner pillar_get cluster
+
+metadata_device:
+
+- /dev/disk/by-id/dm-name-mpatho
+
+--
+
+metadata_device:
+
+- /dev/disk/by-id/dm-name-mpatha
+
+Check if SWAP is mounted on these devices
+
+[root@smc39-m09 ~]# lsblk | grep SWAP
+
+├─mpatho4 253:13 0 7.8T 0 part [SWAP]
+
+├─mpatho4 253:13 0 7.8T 0 part [SWAP]
+
+[root@smc39-m09 ~]# ssh srvnode-2 "lsblk | grep SWAP"
+
+├─mpatha4 253:17 0 7.8T 0 part [SWAP]
+
+├─mpatha4 253:17 0 7.8T 0 part [SWAP]
+
+[root@smc39-m09 ~]#
+  ```  
+  If SWAP is mounted on the metadata device partition, you can simply ignore this error and resume provisioner.  
+
+
+## Known Issue 25
+
+**Problem:**  
+  deployment script command fails during openldap.  
+
+**Symptoms and causes:**  
+  The openldap component fails, this typically happens if the deployment has previously failed with partial OpenLDAP setup.  
+  The deployment script logs shows following error:  
+  ```
+----------
+
+ID: Configure openldap syncprov_mod
+
+Function: cmd.run
+
+Name: ldapadd -Y EXTERNAL -H ldapi:/// -f /opt/seagate/cortx-prvsnr/generated_configs/ldap/syncprov_mod.ldif
+
+Result: False
+
+Comment: Command "ldapadd -Y EXTERNAL -H ldapi:/// -f /opt/seagate/cortx-prvsnr/generated_configs/ldap/syncprov_mod.ldif" run
+
+Started: 02:40:20.261706
+
+Duration: 15.513 ms
+
+Changes:
+
+----------
+
+pid:
+
+26464
+
+retcode:
+
+80
+
+stderr:
+
+SASL/EXTERNAL authentication started
+
+SASL username: gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth
+
+SASL SSF: 0
+
+ldap_add: Other (e.g., implementation specific) error (80)
+
+additional info: <olcModuleLoad> handler exited with 1
+
+stdout:
+
+adding new entry "cn=module,cn=config"
+
+----------
+  ```
+
+**Solution:**    
+  Teardown the openldap and run deployment script again.
+  ```
+salt '*' state.apply components.misc_pkgs.openldap.teardown
+
+provisioner deploy_dual
+  ```
+
 
 
 
