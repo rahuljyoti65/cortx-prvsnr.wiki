@@ -1093,7 +1093,10 @@ SSPL Support Bundle Location: /tmp/support_bundle/sat001/sspl/sspl_sat001.tar.gz
 optional arguments: -h, --help show this help message and exit
 --journal JOURNAL, -j JOURNAL Input Journal File
 --reportbug REPORTBUG, -r REPORTBUG
-Input m0reportbug.txt File Checking for data corruption in... -> Symlinks...Not found -> Current backtraces...Ok -> Current journal...
+Input m0reportbug.txt File Checking for data corruption in... 
+-> Symlinks...Not found 
+-> Current backtraces...Ok 
+-> Current journal...
 *********************************************** There are signs of known data corruption. ***********************************************
 
 Corruption Backtraces 
