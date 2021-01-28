@@ -998,7 +998,7 @@ SSPL Support Bundle Location: /tmp/support_bundle/sat001/sspl/sspl_sat001.tar.gz
   nodes goes down. So, each node's RabbitMQ will wait for other node to come up and eventually they fail to start.
 
 **Solution:**    
-  1. `$ pcs resource cleanup rabbitmq` 
+  1. `$ pcs resource cleanup rabbitmq`   
   If it is not working then reset the RabbitMQ.  
   1. `$ rm -rf /var/log/rabbitmq`  
   2. `$ rm -rf /var/lib/rabbitmq/mnesia`  
