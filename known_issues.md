@@ -826,13 +826,363 @@ provisioner deploy_dual
   * Edit "./resources/authserver.properties". Set 'ldapLoginPW' with the encrypted password obtained in step (2) above.  
 
 
+## Known Issue 32
+
+**Problem:**  
+  SSL Verification failed is seen while running s3 clients, e.g., s3iamcli, aws cli, in secure mode (https).
+
+**Symptoms and causes:**  
+  This could be due to missing certificate file or incorrect certificate file present in the required location.  
+
+**Solution:**    
+  1. Check if certificate file(ca.crt) is available at following location:  
+       a. On the provisioned node, certificate location /etc/ssl/stx-s3-clients/s3/ca.crt.  
+     * Copy above certificate to your s3client client machine (see below on where to copy the certificate file on client machine)  
+  2. Client machine - Update client configuration with correct path pointing to ‘ca.crt’.  
+     * For aws cli:  
+       - config file location: /root/.aws/config  
+       - Update “ca_bundle = <path_to_ca.crt>”  
+     * For s3cmd:  
+       - config file : /root/.s3cfg  
+     * Update “ca_certs_file = <path_to_ca.crt>”  
 
 
+## Known Issue 33
+
+**Problem:**  
+  Failed to start “s3backgroundproducer” service on primary node of a cluster.
+
+**Symptoms and causes:**  
+  During startup of cluster or during failover to another node, resource ‘s3backprod’ (which corresponds to “s3backgroundproducer” service) may fail to start with error code “203” in /var/log/messages. This could be possibly due to some issue during the installation of S3 server (during provisioning on the node).  
+
+**Solution:**    
+  ```
+  systemctl restart s3backgroundproducer
+  chmod +x /opt/seagate/cortx/s3/s3backgrounddelete/s3backgroundproducer
+  chmod +x /opt/seagate/cortx/s3/s3backgrounddelete/s3backgroundconsumer
+  ```  
+
+
+## Known Issue 34
+
+**Problem:**  
+  How to check SSPL and RabbitMQ service status on system?  
+
+**Symptoms and causes:**  
   
- 
+
+**Solution:**    
+  Perform the following steps.  
+  1. SSPL  
+     `systemctl status sspl-ll.service`   
+     Service status should be Active: active (running)  
+  2. RabbitMQ  
+     `systemctl status rabbitmq-server.service`   
+     Service status should be Active: active (running)  
+  3. Check status of all cluster node.   
+     `pcs cluster status`  
+  4. Check status of all resources and resource groups.   
+     `pcs resource`  
 
 
+## Known Issue 35
+
+**Problem:**  
+  How to collect just SSPL support bundle which would include logs, configs?  
+
+**Symptoms and causes:**  
+  N/A
+
+**Solution:**    
+  Perform the following steps.  
+  1. SSPL log file location /var/log/cortx/sspl//sspl.log  
+  2. Execute support bundle script /opt/seagate/cortx/sspl/bin/sspl_setup support_bundle to collect all sspl logs.  
+     `$ /opt/seagate/cortx/sspl/bin/sspl_setup support_bundle <ID> <Path that where support bundle generates.>`  
+  Note:  
+  <ID> can be any unique value, it will get append to support bundle filename.  
+  Entered path and folder need to already exist in the given system directory.  
+  Example:  
+  ```
+$ mkdir -p /tmp/support_bundle/sat001/
+$ /opt/seagate/cortx/sspl/bin/sspl_setup support_bundle sat001 "/tmp/support_bundle/sat001/"
+SSPL Support Bundle File Uploaded Successfully...!
+SSPL Support Bundle Location: /tmp/support_bundle/sat001/sspl/sspl_sat001.tar.gz
+  ```
 
 
+## Known Issue 36
+
+**Problem:**  
+  How to get or update config values in consul?    
+  SSPL reads configuration values from consul during init. To successfully restart/start SSPL, consul must be installed on node server and correct config value needed in the consul  
+
+**Symptoms and causes:**  
+  N/A  
+
+**Solution:**    
+  Perform the following steps.  
+  1. Check consul is installed or not.  
+     `/usr/bin/consul -v`  
+  2. Get config value from consul.  
+     `/usr/bin/consul kv get component/config/section/key`    
+  Example:  
+  `/opt/seagate/cortx/hare/bin/consul kv get sspl/config/NODEDATAMSGHANDLER/disk_usage_threshold`  
+  1. Update value in consul.  
+     `/usr/bin/consul kv put component/config/section/key “value”`  
+  2. Check storage enclosure configuartion.  
+     `/usr/bin/consul kv get --recurse sspl/config/STORAGE_ENCLOSURE`  
+
+
+## Known Issue 37
+
+**Problem:**  
+  How to change sspl-ll log-level?  
+  Supported LOG_LEVELS: “DEBUG”, “INFO”, “WARNING”, “ERROR”, “CRITICAL”.  
+
+**Symptoms and causes:**  
+  N/A  
+
+**Solution:**    
+  SSPL log level can be dynamically changed by updating log level value in consul. No sspl restart is required to bring this log level into effect.  
+  `/usr/bin/consul kv put sspl/config/SYSTEM_INFORMATION/log_level <log-level>`  
+  Example:  
+  `/usr/bin/consul kv put sspl/config/SYSTEM_INFORMATION/log_level DEBUG`  
+  `/usr/bin/consul kv put sspl/config/SYSTEM_INFORMATION/log_level INFO`  
+
+
+## Known Issue 38
+
+**Problem:**  
+  In cluster, SSPL should be running in Master/Slave mode. That is one instance of SSPL running on one node should be Master and another instance on other node should run as Slave. To confirm this check pcs status.  
+  Master instance SSPL should be in active state. Check this using file /var/cortx/sspl/data/state.txt.  
+
+**Symptoms and causes:**  
+  N/A  
+
+**Solution:**    
+  Perform the following steps.  
+  1. Check pcs status.  
+     `$ pcs status`
+  2. Check SSPL state on master node.  
+     `$ cat /var/cortx/sspl/data/state.txt`  
+
+
+## Known Issue 39
+
+**Problem:**  
+  How to run self-test for SSPL?  
+  Self-Test module contains test cases for some sensors and actuators.  
+  Before executing self-test make sure SSPL and RabbitMQ service is running.  
+
+**Symptoms and causes:**  
+  N/A
+
+**Solution:**    
+  Perform the following steps.
+  1. `$ cd /opt/seagate/cortx/sspl/bin/`  
+  2. `$ ./sspl_test self`  
+
+
+## Known Issue 40
+
+**Problem:**  
+  RabbitMQ failed to start post reboot.  
+  OR  
+  RabbitMQ crashed after disabling the port of active sspl node    
+
+**Symptoms and causes:**  
+  RabbitMQ service goes in failed state.  
+  This is due to network failure (for example when lnet service fails or power failure) or interface goes down, it affects the RabbitMQ server running 
+  on that node. As, RabbitMQ is in a cluster, it fails to contact to another node and hence it fails too. So, pcs mark that resource as stopped. Once, 
+  it is marked as stopped, someone manually needs to reset the fail count so that it will be restarted and monitored again by pacemaker. both RabbitMQ 
+  nodes goes down. So, each node's RabbitMQ will wait for other node to come up and eventually they fail to start.
+
+**Solution:**    
+  1. `$ pcs resource cleanup rabbitmq` 
+  If it is not working then reset the RabbitMQ.  
+  1. `$ rm -rf /var/log/rabbitmq`  
+  2. `$ rm -rf /var/lib/rabbitmq/mnesia`  
+  3. `$ rm /var/lib/rabbitmq/.erlang.cookie`  
+  4. `$ systemctl start rabbitmq-server`  
+
+
+## Known Issue 41
+
+**Problem:**  
+  Realstor enclosure level alerts not seen on CORTX Manager or RabbitMQ.  
+
+**Symptoms and causes:**  
+  RealStor plugins are not enabled or sspl not in active state on master node.  
+
+**Solution:**    
+  Perform the following steps.  
+  1. Check sspl status on master node using pcs.  
+     `$ pcs status`  
+  2. If sspl is not active on master node, then put sspl in active state.  
+     a. $ echo "state=active" > /var/cortx/sspl/data/state.txt  
+     b. PID=`/sbin/pidof -s /usr/bin/sspl_ll_d`  
+     c. kill -s SIGHUP $PID  
+
+
+## Known Issue 42
+
+**Problem:**  
+  Motr clients not able to communicate with motr  
+
+**Symptoms and causes:**  
+  If m0d process[pgrep m0d] are not running.  
+
+**Solution:**    
+  Perform the following steps.  
+  1. First of all, collect the forensic data:  
+     * Check motr related crashes in the journalctl logs.  
+     * For the crashed motr process, check core.<pid> and m0trace.<pid>  
+     * If core exist, “collect motr logs using CORTX Manager ”.  
+  2. If Lnet communication failed:  
+     * Check for lnet interfaces up or not.  
+     * Check lnetctl ping <othernode_ip@o2ib>  
+     * Check same on other node as well.  
+     * If lnetctl ping is not working then, either check firewall or iptable cleanup needs to be done. Restart cluster using “Stop Node and Start Node on both nodes from CORTX Manager.”  
+  3. Check if /var/motr[ mount | grep “/var/motr”] is mounted to a multipath device and in a RW mode.  
+     * Check the storage side connection.  
+
+
+## Known Issue 43
+
+**Problem:**  
+  If IO hangs seen from client side.  
+
+**Symptoms and causes:**  
+  Hung fom messages may found in journalctl logs.  
+  `WARN [fop/fom.c:353:hung_fom_notify] FOP HUNG[[343:211825602] seconds in processing`  
+
+**Solution:**    
+  a. lctl list_nids.  
+  b. lnetctl ping <list_nids>  
+  c. pcs status -to read the cluster status  
+
+
+## Known Issue 44
+
+**Problem:**  
+  If cluster does not startup when the second node is powered OFF.  
+
+**Symptoms and causes:**  
+  Journal logs have error rc=-113  
+  Check for lnet interfaces up or not.  
+    * Check lnetctl ping <ip@o2ib>   
+
+**Solution:**    
+  Power on Node2 and make sure Node1 is powered ON.   
+  Run ‘pcs resource cleanup’ or Stop Node and Start Node from CORTX Manager  
+
+
+## Known Issue 45
+
+**Problem:**  
+  If known data corruption is found  
+
+**Symptoms and causes:**  
+  If there are frequent multiple crash dumps found, check for data corruption.  
+
+**Solution:**    
+  To detect the data corruption, execute m0iscorrupt utility  
+  ```
+# m0iscorrupt [root@ssc-vm-c-1846 ~]# m0iscorrupt
+--help usage: m0iscorrupt [-h] [--journal JOURNAL] [--reportbug REPORTBUG]
+optional arguments: -h, --help show this help message and exit
+--journal JOURNAL, -j JOURNAL Input Journal File
+--reportbug REPORTBUG, -r REPORTBUG
+Input m0reportbug.txt File Checking for data corruption in... -> Symlinks...Not found -> Current backtraces...Ok -> Current journal...
+*********************************************** There are signs of known data corruption. ***********************************************
+
+Corruption Backtraces 
+----------------------- 
+['m0_be_alloc_aligned'] 
+['m0_be_btree_insert'] 
+['m0_be_emap_paste'] 
+['m0_stob_punch'] 
+----------------------- 
+In this case Data corruption is detected.
+  ```  
+  ```
+[root@ssc-vm-c-122 ~]# /usr/sbin/m0iscorrupt 
+Checking for data corruption in... 
+-> Symlinks...Not found 
+-> Current backtraces...Ok 
+-> Current journal...Ok
+
+******************************* 
+   No known data corruption. 
+*******************************
+  ```  
+  In this case of no data corruption detected.   
+  If data corruption is detected, refer “MOTR metadata reset procedure “  
+
+
+## Known Issue 46
+
+**Problem:**  
+  Salt nodes don’t respond.  
+
+**Symptoms and causes:**  
+  CORTX Manager CLI/GUI getting error on S3 user list page. All salt commands can be failed when they are executed on all nodes. Salt minions return the following error message.  
+  ```
+  Minion did not return. [No response]
+  The minions may not have all finished running and any remaining minions will return upon completion. To look up the return data for this job later, 
+  run the following command
+  ```  
+
+**Solution:**    
+  1. Execute on each node the following commands:  
+     `$ systemctl restart salt-master`  
+     `$ systemctl restart salt-minion`    
+  2. To check if commands help, execute:  
+     `$ salt “*” test.ping`  
+  3. The successful output should be:  
+     ```
+    srvnode-2:
+    True
+    srvnode-1:
+    True
+    ```  
+
+
+## Known Issue 47
+
+**Problem:**  
+  Realstor enclosure level alerts not seen on CSM GUI or RabbitMQ.  
+
+**Symptoms and causes:**  
+  RealStor plugins are not enabled or sspl not in active state on master node.  
+
+**Solution:**    
+  Perform the following steps.  
+  1. Check sspl status on master node using pcs.  
+     `$ pcs status`  
+  2. If sspl is not active on master node, then put sspl in active state.  
+     a. $ echo "state=active" > /var/cortx/sspl/data/state.txt  
+     b. PID=`/sbin/pidof -s /usr/bin/sspl_ll_d`  
+     c. kill -s SIGHUP $PID  
+
+
+## Known Issue 48
+
+**Problem:**  
+  Upon node replacement we install provisioner packages (cortx-prvsnr and python36-cortx-prvsnr) on a new node before update repository is available there, so old (factory) versions of them are installed. It is not an issue for other CORTX packages since they are installed after update repository is attached.  
+
+**Symptoms and causes:**  
+  N/A
+
+**Solution:**    
+  Run the following commands after replacement logic on the new node:  
+  ```
+salt-call state.apply components.provisioner.update
+salt-call state.sls_id salt_master_config_updated components.provisioner.salt_master.config
+salt-call state.sls_id salt_minion_config_updated components.provisioner.salt_minion.config
+systemctl restart salt-minion salt-master
+  ```  
+  and then ensure that minions are reachable from all nodes:  
+  `salt '*' test.ping`  
 
 
