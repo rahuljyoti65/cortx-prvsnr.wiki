@@ -704,6 +704,133 @@ provisioner deploy_dual
   ```
 
 
+## Known Issue 26
+
+**Problem:**  
+  S3 client not able to connect the S3 endpoint. One may see error message like “Could not connect to the endpoint URL” or “Name or service not known”
+
+**Symptoms and causes:**  
+  This is due to request not able to reach to s3 end point either due to network issue from client to s3 endpoint or s3 end point being incorrect
+
+**Solution:**    
+  * Verify that your network can connect to those Seagate S3 endpoints on port 443 (for https connection) or port 80 (http connection).  
+  * Example: below commands (assuming endpoint to be s3.seagate.com) can be used to check for connectivity.  
+    `ping s3.seagate.com`  
+    `telnet s3.seagate.com 443`  
+    `nslookup s3.seagate.com`  
+
+
+## Known Issue 27
+
+**Problem:**  
+  S3 client requests failing.
+
+**Symptoms and causes:**  
+  S3 requests first goes to the haproxy and from there its forwarded to any of the active s3server instances, s3server instances processes the request and then sends the response back to s3client via haproxy. Haproxy does logging of these requests.
+
+**Solution:**    
+  1. Look for the request details in haproxy log (/var/log/haproxy.log).  
+  2. Example:  
+     The above snippet from haproxy log says that there were two PUT requests,  
+     * Request 1: PUT request for bucket seagatebucket, It succeeded as http status code is 200 there  
+     * Request 2: PUT request for object test.txt to bucket seagatebucket, This request failed with http status code 403  
+  Haproxy Log format details can be found in https://www.haproxy.org/download/1.5/doc/configuration.txt  
+  Various http error codes with respect to S3 can be found in https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html#ErrorCodeList  
+
+
+## Known Issue 28
+
+**Problem:**  
+  S3 clients (e.g., s3cmd or aws s3api/aws s3) get “ServiceUnavailable” with the message “Reduce your request rate”.
+
+**Symptoms and causes:**  
+  This could be due to S3 server and/or Auth server NOT running. Use following commands to identify the cause further.  
+  `$ pcs status`  
+  Where,  
+  Look for s3server entries, if any of the s3server entry does not show in "started" state then it is not up/running.  
+  `$ systemctl status s3authserver`  
+  The above command indicates S3 Auth server is running or not.    
+  Note: You must have the following user privileges to run the above commands.  
+     * User should ssh using mgmt_vip  
+     * User should ssh to the system using “cortxub”  
+
+**Solution:**    
+  * Start S3 server and/or S3 Auth server, if they are not running.  
+  * To start S3 Auth server, execute:  
+    `$ pcs resource restart s3auth-clone`  
+  * To start S3 server, execute:  
+    `$ pcs resource restart <resource_id>`  
+  * For node1:  
+    `<resource_id> := [s3server-c1-1, s3server-c1-2,...s3server-c1-11]`  
+  * For node2:  
+    `<resource_id> := [s3server-c2-1, s3server-c2-2,...s3server-c2-11]`  
+
+
+## Known Issue 29
+
+**Problem:**  
+  An error occurred (504) when calling the CreateBucket operation (reached max retries: 4): Gateway Timeout
+
+**Symptoms and causes:**  
+  S3 clients fails with ‘Gateway Timeout’ error. It could be that the object store services are down, with S3 server still running.  
+  ```
+  get output of 'pcs status' on any node (x) of cluster, and then check the status of Resource Group: "c<x>", where x=1 for node1, and x=2 for node2. 
+  Ensure this resource group is having all it's sub resources running (not in stopped state)
+  ```  
+  The above command lists the pid(s) of object store Mero services. If result is empty, it indicates object store services are down.
+
+**Solution:**    
+  * Start object store services, if not running.  
+    `pcs resource restart c1`  
+    `pcs resource restart c2`  
+
+
+## Known Issue 30
+
+**Problem:**  
+  ‘s3iamcli’ tool gets 503 service unavailable.    
+  Example: An error occurred (503) when calling the ListAccounts operation: ServiceUnavailable  
+
+**Symptoms and causes:**  
+  It could be due to either HAproxy or S3 Auth server not running.
+
+**Solution:**    
+  1. Make sure both HAproxy and S3 Auth server are running.  
+     `$ pcs resource restart <resource_id>`
+  2. For node1:
+     `pcs resource restart haproxy-c1`  
+  3. For node2:  
+     `pcs resource restart haproxy-c2`  
+     `pcs resource restart s3auth-clone`  
+
+
+## Known Issue 31
+
+**Problem:**  
+  “Failed to read ldapEntry” is seen in Auth server log (/var/log/seagate/auth/server /app.log) after running ‘s3iamcli’ command, e.g., “s3iamcli CreateAccount …”  
+  The account is not created, and gives following error message-  
+  An error occurred (InternalFailure): The request processing has failed because of an unknown error, exception or failure  
+
+**Symptoms and causes:**  
+  This could be due to authentication of S3 Auth server with Openldap getting failed. This might be due the encrypted/hashed password used by S3 Auth server for authenticating against Openldap is incorrect.  
+
+**Solution:**    
+  * Make sure that the correct password is set for the admin account in Openldap. Also, make sure that the same encrypted password is set on all the nodes running Openldap in a cluster.  
+  * To check if password is set correctly in Openldap, run following commands:  
+    `ldapsearch -w <Openldap password> -b "dc=s3,dc=seagate,dc=com" -x -D "cn=admin,dc=seagate,dc=com"`  
+  * If the above command returns some information, it implies that the password is set correctly, else there is a mismatch of password used by S3 Auth server from the one stored by Openldap during the authentication of S3 Auth server with Openldap.  
+  * To reset password in S3 Auth server to the one used in Openldap, execute following commands:  
+    `cd /opt/seagate/cortx/auth java -jar AuthPassEncryptCLI-1.0-0.jar -s <Openldap password for sgiamadmin>`  
+  * Example:  
+    `java -jar AuthPassEncryptCLI-1.0-0.jar -s ldapadmin`  
+  * Edit "./resources/authserver.properties". Set 'ldapLoginPW' with the encrypted password obtained in step (2) above.  
+
+
+
+
+  
+ 
+
 
 
 
