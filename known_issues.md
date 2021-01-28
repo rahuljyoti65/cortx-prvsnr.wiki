@@ -1144,11 +1144,11 @@ Checking for data corruption in...
      `$ salt “*” test.ping`  
   3. The successful output should be:  
      ```
-    srvnode-2:
-    True
-    srvnode-1:
-    True
-    ```  
+     srvnode-2:  
+     True  
+     srvnode-1:  
+     True  
+     ```  
 
 
 ## Known Issue 47
