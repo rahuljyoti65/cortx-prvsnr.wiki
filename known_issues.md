@@ -1189,3 +1189,101 @@ systemctl restart salt-minion salt-master
   `salt '*' test.ping`  
 
 
+## Known Issue 49
+
+**Problem:**  
+  CORTX Manager reports critical condition on node health PSU. This is possibly due to missing IPMI SEL entry seen in Supermicro servers for PSU state change (known issue with IPMI on Supermicro). This results in False Node Server PSU Fault alert being shown in CORTX Manager    
+
+**Symptoms and causes:**  
+  N/A
+
+**Solution:**    
+  'ipmitool sdr' command can be used to validate current PSU state and to verify if the alert is real or not.  
+
+
+## Known Issue 50
+
+**Problem:**  
+  CORTX service port configuration  
+  During the factory deployment addition of service interface in config.ini is missed  
+
+**Symptoms and causes:**  
+  N/A  
+
+**Solution:**    
+  The factory person may miss to put in the additional management interface name in config.ini during the factory install then following is the way to configure the service port manually.  
+  Note: Run the following steps on primary node.  
+  1. Configure the cluster pillar to have additional mgmt interface mentioned  
+     First, check the current value of the management interface in cluster pillar:  
+     `[root@sm35-r5 ~]# salt srvnode-1 pillar.get cluster:srvnode-1:network:mgmt_nw:ifacesrvnode-1: eno1`  
+  2. Update the pillar to have additional mgmt interface (eno2)  
+     `[root@sm35-r5 ~]# provisioner pillar_set cluster/srvnode-1/network/mgmt_nw/iface [\"eno1\", \"eno2\"]`  
+  3. Confirm the cluster pillar is updated with new interface:  
+     `[root@sm34-r5 ~]# salt srvnode-1 pillar.get cluster:srvnode-1:network:mgmt_nw:ifacesrvnode-1: - eno1 - eno2`  
+  4. Run the following command to configure the eno1 as a support port.  
+     `[root@sm34-r5 ~]# salt srvnode-1 state.apply components.system.network.mgmt.support_port`  
+  5. Check if IP 10.100.100.100 got assigned to the eno2 interface:  
+     ```
+     3: eno2: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN group default qlen 1000 link/ether 3c:ec:ef:4a:96:01 brd 
+     ff:ff:ff:ff:ff:ff inet 10.100.100.100/24 brd 10.100.100.255 scope global eno2 valid_lft forever preferred_lft forever  
+     ```  
+   Once the IP is listed as shown above, follow the section 9.1 of user guide to connect the laptop to eno2 port using ethernet cable.  
+
+
+## Known Issue 51
+
+**Problem:**  
+  When using DHCP for network configuration, an incorrect entry of DNS server during OnBoarding process may lead to corrupted /etc/resolv.conf  
+  When using DHCP server for network configuration, /etc/resolv.conf is managed by the DHCP client. In case user enters incorrect information about DNS servers during the onboarding process, the naming resolution may stop working and it will have a cascading effect throughout the cluster.    
+  The user also may not be able to correct the settings via WebUI.     
+
+**Symptoms and causes:**  
+  N/A
+
+**Solution:**    
+  Perform the following steps.  
+  1. Login to the Server-A  
+  2. Become root. Run: `sudo su`  
+  3. Update content of /etc/resolv.conf on Server-A from the DHCP server. Run:  
+     `dhclient $(salt-call pillar.get cluster:srvnode-1:network:mgmt_nw:iface:0 --output=newline_values_only)`  
+  4. Prepare to update contect of /etc/resolv.conf on Server-B. Run:  
+     ```
+     pvt_data_ip_node_2=$(salt-call pillar.get cluster:srvnode-2:network:data_nw:pvt_ip_addr --output=newline_values_only) 
+     mgmt_public_nw_if=$(salt-call pillar.get cluster:srvnode-2:network:mgmt_nw:iface:0 --output=newline_values_only)
+     ```
+  5. Update content of /etc/resolv.conf on Server-B from the DHCP server. Run:  
+     `ssh -i /root/.ssh/id_rsa_prvsnr ${pvt_data_ip_node_2} "dhclient ${mgmt_public_nw_if}"`  
+  This concludes the update of corrupted /etc/resolv.conf.  
+
+
+## Known Issue 52
+
+**Problem:**  
+  Services are running in degraded mode for long time and noticed any fault resolved alert missing for hw.  
+  HA handle hardware and resource dependency using sspl alert and store fault in consul key and remove key if fault alert captured. If node or sspl is 
+  restarted, sspl wont generate any fault-resolved alert, for any fault alert raised before restart or reboot. If HA miss fault resolve alert then 
+  consul key will remain and service may start running in degraded mode.    
+
+**Symptoms and causes:**  
+  N/A  
+
+**Solution:**    
+  1. Check consul key  
+     `$ consul kv get -recurse cortx/base/ha`  
+     It may have one of following fault:  
+     * management nw/cable fault key: cortx/base/ha/obj/node/<srvnode-name>/<nw|cable>/mgmt/<timestamp>  
+     * public data nw/cable fault key: cortx/base/ha/obj/node/<srvnode-name>/<nw|cable>/data/<timestamp>  
+     * SAS cable fault: cortx/base/ha/obj/node/<srvnode-name>/sas/SASHBA-0/<timestamp>  
+     * Enclosure controller/connetivity : cortx/base/ha/obj/enclosure/0/<controller|connectivity>/node/<srvnode-name>/<timestamp>  
+  2. Check hw if any hw problem is resolved and key still exists.  
+     * Check if there is any management key in consul and management network up on both node then delete this key.  
+       `$ consul kv delete cortx/base/ha/obj/node/<srvnode-name>/<nw|cable>/mgmt/<timestamp>`  
+     * Check if there is any key for public data nw/cable and public data nw is up on both node then delete consul key  
+       `$ consul kv delete cortx/base/ha/obj/node/<srvnode-name>/<nw|cable>/data/<timestamp>`  
+     * Check if all SAS cable are connected and up and there is key in consul for sas fault then delete that key  
+       `$ consul kv delete cortx/base/ha/obj/node/<srvnode-name>/sas/SASHBA-0/<timestamp>`  
+     * Check if any key related to enclosure and controller and enclosure controller/connectivity working then delete key  
+       `$ consul kv delete cortx/base/ha/obj/enclosure/0/<controller|connectivity>/node/<srvnode-name>/<timestamp>`  
+     * Consul key Example: cortx/base/ha/obj/node/srvnode-1/nw/mgmt/1608569934  
+  3. Perform cleanup.  
+     `$ pcs resource cleanup`  
