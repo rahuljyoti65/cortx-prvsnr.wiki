@@ -106,3 +106,114 @@ Checklist:
     rm -rf /etc/pip.conf
     ```
     
+3. Verify provisioner version (0.36.0 and above)
+   ```
+   provisioner --version
+   ```
+
+## VM Deployment Steps
+
+1. **Create config.ini file to some location**  
+    
+   >IMPORTANT NOTE: Please check every details in this file correctly according to your node. Verify interface names are correct as per your node
+
+   Refer sample config.ini and update the required details as per the system.
+   ```
+   vi ~/config.ini
+   ```
+
+   Sample config.ini for single node VM
+    ```
+    [srvnode_default]
+    network.data.private_interfaces=eth3,eth4
+    network.data.public_interfaces=eth1,eth2
+    network.mgmt.interfaces=eth0
+    bmc.user=None
+    bmc.secret=None
+    storage.cvg.0.data_devices=/dev/sdc
+    storage.cvg.0.metadata_devices=/dev/sdb
+    network.data.private_ip=None
+
+    [srvnode-1]
+    hostname=srvnode-1.localdomain
+    roles=primary,openldap_server
+
+    [enclosure_default]
+    type=virtual
+
+    [enclosure-1]
+    ```
+
+2. **Bootstrap Cortx** 
+    ```
+    provisioner setup_provisioner srvnode-1:$(hostname -f) \
+    --logfile --logfile-filename /var/log/seagate/provisioner/setup.log --source rpm --config-path ~/config.ini \
+    --dist-type bundle --target-build ${CORTX_RELEASE_REPO}
+    ```
+   
+   **NOTE:**
+   - target-build should be link to base url for hosted 3rd_party and cortx_iso repos
+   - For --target_build use builds from below url based on OS:
+   centos-7.8.2003: <build_url>/centos-7.8.2003/ OR Contact Cortx RE team for latest URL.
+   - This command will ask for node's root password during initial cluster setup. This is one time activity required to setup passwordless ssh across nodes.  
+
+3. **Prepare Pillar Data**  
+   Update data from config.ini into Salt pillar. Export pillar data to provisioner_cluster.json
+    ```
+    provisioner configure_setup ./config.ini 1
+    salt-call state.apply components.system.config.pillar_encrypt
+    provisioner confstore_export
+    ```  
+
+4. **Bootstrap validation**  
+    ```
+    salt '*' test.ping  
+    salt "*" service.stop puppet
+    salt "*" service.disable puppet
+    salt '*' pillar.get release  
+    salt '*' grains.get node_id  
+    salt '*' grains.get cluster_id  
+    salt '*' grains.get roles
+    ```
+
+5. **Non Cortx group: System and 3rd party software deployment**
+   - System components:
+     ```
+     provisioner deploy_vm --setup-type single --states system
+     ```
+   - 3rd party components:
+     ```
+     provisioner deploy_vm --setup-type single --states prereq
+     ```
+
+6. **Cortx group: utils, iopath and control path deployment**
+   - utils component:
+     ```
+     provisioner deploy_vm --setup-type single --states utils
+     ```
+   - iopath components:
+     ```
+     provisioner deploy_vm --setup-type single --states iopath
+     ```
+   - controlpath components:
+     ```
+     provisioner deploy_vm --setup-type single --states controlpath
+     ```
+
+7. **Cortx group: HA**
+   - ha components:
+     ```
+     provisioner deploy_vm --setup-type single --states ha
+     ```
+
+8. **Start Cortx cluster**
+    ```
+    cortx cluster start
+    ```
+
+
+## **Verify cluster status**  
+    pcs status
+    hctl status
+
+    
