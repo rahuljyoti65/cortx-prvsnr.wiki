@@ -2,7 +2,7 @@
 
 ## Before You Start  
 Checklist:  
-1. Ensure VM has **2** attached disks.
+1. Ensure VM has atleast **2** attached disks.
     <details>
     <summary>Example</summary>
     <pre> $ lsblk
