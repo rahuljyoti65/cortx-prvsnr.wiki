@@ -1,8 +1,7 @@
 # Single Node VM Deploy: Hosted Repo Method
 
 ## Before You Start  
-**Checklist:**
-  
+Checklist:  
 1. Ensure VM has **2** attached disks.
     <details>
     <summary>Example</summary>
@@ -24,7 +23,7 @@
                                             11:1    1  374K  0 rom </pre>
     </details>
 
-2. Ensure system have valid hostname.
+2. Ensure system have valid hostname and they are accessible (i.e ping)
     <details>
     <summary>Example</summary>
     <pre> $ ping ssc-vm-c-057.colo.seagate.com
@@ -69,7 +68,7 @@
 
 1. Set repository URL.
     ```
-    CORTX_RELEASE_REPO="<URL to Cortx R1 stack release repo>"
+    CORTX_RELEASE_REPO="<URL to Cortx R2 stack release repo>"
     ```
     <details>
     <summary>Example</summary>
