@@ -1,7 +1,8 @@
 # Single Node VM Deploy: Hosted Repo Method
 
 ## Before You Start  
-Checklist:  
+**Checklist:**
+  
 1. Ensure VM has **2** attached disks.
     <details>
     <summary>Example</summary>
