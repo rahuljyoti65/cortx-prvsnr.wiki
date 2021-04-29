@@ -10,17 +10,16 @@ Checklist:
     sda                                          8:0    0   70G  0 disk
     ├─sda1                                       8:1    0    1G  0 part /boot
     └─sda2                                       8:2    0   69G  0 part
-        ├─vg_sysvol-lv_root                      253:0    0   20G  0 lvm  /
-        ├─vg_sysvol-lv_swap                      253:1    0    1G  0 lvm  [SWAP]
-        ├─vg_sysvol-lv_var                       253:2    0   20G  0 lvm  /var
-        ├─vg_sysvol-lv_log                       253:3    0    8G  0 lvm  /var/log
-        ├─vg_sysvol-lv_audit                     253:4    0  256M  0 lvm  /var/log/audit
-        └─vg_sysvol-lv_tmp                       253:5    0   10G  0 lvm  /tmp
+        ├─vg_sysvol-lv_root                    253:0    0   20G  0 lvm  /
+        ├─vg_sysvol-lv_swap                    253:1    0    1G  0 lvm  [SWAP]
+        ├─vg_sysvol-lv_var                     253:2    0   20G  0 lvm  /var
+        ├─vg_sysvol-lv_log                     253:3    0    8G  0 lvm  /var/log
+        ├─vg_sysvol-lv_audit                   253:4    0  256M  0 lvm  /var/log/audit
+        └─vg_sysvol-lv_tmp                     253:5    0   10G  0 lvm  /tmp
     sdb                                          8:16   0   25G  0 disk
     sdc                                          8:32   0   25G  0 disk
     sr0                                         11:0    1 1024M  0 rom
-    sr1 
-                                            11:1    1  374K  0 rom </pre>
+    sr1                                         11:1    1  374K  0 rom </pre>
     </details>
 
 2. Ensure system have valid hostname and they are accessible (i.e ping)
